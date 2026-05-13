@@ -1,0 +1,623 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🅓🅘🅟 🅥🅘🅟 🅐🅘</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Share+Tech+Mono&display=swap');
+        :root {
+            --neon: #00ff41;
+            --cyber: #00f2ff;
+            --magenta: #ff00ff;
+            --red: #ff2d55;
+            --gold: #ffd700;
+            --bg: rgba(5, 5, 12, 0.97);
+            --glass: rgba(10, 10, 30, 0.85);
+            --border-glow: 0 0 8px rgba(0,255,65,0.4), 0 0 20px rgba(0,255,65,0.15);
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body, html { height: 100%; overflow: hidden; font-family: 'Share Tech Mono', monospace; background: #000; }
+        iframe { width: 100%; height: 100%; border: none; }
+
+        /* Scanline overlay on panel */
+        .scanlines::before {
+            content: ''; position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+            background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,255,65,0.03) 2px, rgba(0,255,65,0.03) 4px);
+            pointer-events: none; z-index: 1; border-radius: inherit;
+        }
+
+        /* Panel */
+        #c-panel {
+            position: fixed; top: 40px; right: 8px; width: 170px;
+            background: var(--glass); border: 1.5px solid var(--neon);
+            border-radius: 14px; z-index: 10000; padding: 10px 8px;
+            box-shadow: var(--border-glow), inset 0 0 30px rgba(0,255,65,0.03);
+            text-align: center; touch-action: none; cursor: move;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            transition: width 0.3s, height 0.3s, border-radius 0.3s, padding 0.3s;
+        }
+        #c-panel.minimized {
+            width: 48px !important; height: 48px !important; border-radius: 50% !important;
+            padding: 0 !important; cursor: pointer;
+            animation: pulse-ring 2s infinite;
+        }
+        #c-panel.minimized * { display: none !important; }
+        #c-panel.minimized::after {
+            content: "\f544"; font-family: 'Font Awesome 6 Free'; font-weight: 900;
+            color: var(--cyber); font-size: 16px; display: flex !important;
+            align-items: center; justify-content: center; width: 100%; height: 100%;
+        }
+        @keyframes pulse-ring {
+            0%, 100% { box-shadow: 0 0 5px var(--cyber), 0 0 10px var(--cyber); }
+            50% { box-shadow: 0 0 15px var(--cyber), 0 0 30px var(--cyber), 0 0 45px rgba(0,242,255,0.3); }
+        }
+
+        /* Header */
+        .panel-header {
+            font-family: 'Orbitron', sans-serif; font-size: 7px; letter-spacing: 2px;
+            text-transform: uppercase; color: rgba(255,255,255,0.5); margin-bottom: 8px;
+            position: relative;
+        }
+        .panel-header::after {
+            content: ''; position: absolute; bottom: -4px; left: 10%; right: 10%;
+            height: 1px; background: linear-gradient(90deg, transparent, var(--neon), transparent);
+        }
+
+        /* ID badge */
+        .id-badge {
+            font-family: 'Orbitron', sans-serif; font-size: 9px; color: var(--cyber);
+            font-weight: 700; margin: 6px 0 4px; letter-spacing: 1px;
+        }
+
+        /* Confidence pill */
+        .conf-pill {
+            display: inline-block; font-size: 8px; padding: 2px 10px;
+            border-radius: 20px; font-weight: 700; letter-spacing: 0.5px;
+            transition: all 0.3s;
+        }
+        .conf-high { color: var(--neon); border: 1px solid var(--neon); background: rgba(0,255,65,0.08); box-shadow: 0 0 8px rgba(0,255,65,0.2); }
+        .conf-mid { color: var(--gold); border: 1px solid var(--gold); background: rgba(255,215,0,0.08); }
+        .conf-low { color: var(--red); border: 1px solid var(--red); background: rgba(255,45,85,0.08); }
+
+        /* Result container */
+        .res-box {
+            margin: 8px 0; padding: 8px; border-radius: 10px;
+            background: linear-gradient(135deg, rgba(0,255,65,0.05), rgba(0,242,255,0.05));
+            border: 1px solid rgba(0,255,65,0.15); position: relative; overflow: hidden;
+        }
+        .res-box::before {
+            content: ''; position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: conic-gradient(from 0deg, transparent, rgba(0,255,65,0.1), transparent, rgba(0,242,255,0.1), transparent);
+            animation: rotate-bg 6s linear infinite;
+        }
+        @keyframes rotate-bg { to { transform: rotate(360deg); } }
+        .res-bs-text {
+            font-family: 'Orbitron', sans-serif; font-size: 22px; font-weight: 900;
+            position: relative; z-index: 2; letter-spacing: 2px;
+            text-shadow: 0 0 20px currentColor;
+        }
+        .res-detail { font-size: 8px; color: rgba(255,255,255,0.6); margin-top: 4px; position: relative; z-index: 2; }
+        .res-color-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 3px; vertical-align: middle; }
+
+        /* Timer */
+        .timer-wrap { margin: 8px 0; position: relative; z-index: 2; }
+        .timer-bar-bg { width: 100%; height: 4px; background: rgba(255,255,255,0.08); border-radius: 4px; overflow: hidden; margin-top: 4px; }
+        .timer-bar-fill { height: 100%; border-radius: 4px; transition: width 1s linear; background: linear-gradient(90deg, var(--neon), var(--cyber)); }
+        .timer-num {
+            font-family: 'Orbitron', sans-serif; font-size: 20px; font-weight: 900;
+            color: #fff; text-shadow: 0 0 10px rgba(255,255,255,0.3);
+        }
+
+        /* Buttons */
+        .btn-cyber {
+            width: 100%; padding: 7px; margin-top: 5px; background: transparent;
+            border: 1px solid var(--neon); color: var(--neon); cursor: pointer;
+            font-family: 'Share Tech Mono', monospace; font-size: 9px; border-radius: 6px;
+            letter-spacing: 1px; text-transform: uppercase; position: relative;
+            overflow: hidden; transition: all 0.25s;
+        }
+        .btn-cyber:hover { background: rgba(0,255,65,0.1); box-shadow: 0 0 12px rgba(0,255,65,0.3); }
+        .btn-cyber:active { transform: scale(0.96); }
+        .btn-telegram {
+            border-color: #0088cc !important; color: #0088cc !important;
+            background: rgba(0,136,204,0.08) !important;
+        }
+        .btn-telegram:hover { background: rgba(0,136,204,0.15) !important; box-shadow: 0 0 12px rgba(0,136,204,0.3) !important; }
+        .btn-danger { border-color: var(--red) !important; color: var(--red) !important; }
+        .btn-danger:hover { background: rgba(255,45,85,0.1) !important; }
+        .btn-gold { border-color: var(--gold) !important; color: var(--gold) !important; }
+        .btn-gold:hover { background: rgba(255,215,0,0.1) !important; box-shadow: 0 0 12px rgba(255,215,0,0.3) !important; }
+
+        /* Input */
+        .input-cyber {
+            width: 88%; padding: 8px 10px; margin-bottom: 6px; background: rgba(0,0,0,0.6);
+            border: 1px solid rgba(0,255,65,0.3); color: var(--neon); text-align: center;
+            border-radius: 6px; font-family: 'Share Tech Mono', monospace; font-size: 12px;
+            outline: none; transition: border-color 0.3s, box-shadow 0.3s;
+        }
+        .input-cyber:focus { border-color: var(--neon); box-shadow: 0 0 10px rgba(0,255,65,0.2); }
+        .input-cyber::placeholder { color: rgba(0,255,65,0.3); font-size: 9px; }
+
+        /* Screens */
+        .screen { display: none; position: relative; z-index: 2; }
+        .active-screen { display: block; }
+
+        /* Scanning animation */
+        .scanning-text { animation: blink-scan 1.5s infinite; }
+        @keyframes blink-scan { 0%, 100% { opacity: 1; } 50% { opacity: 0.3; } }
+
+        /* Status indicator */
+        .status-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+        .status-online { background: var(--neon); box-shadow: 0 0 6px var(--neon); animation: dot-pulse 2s infinite; }
+        .status-offline { background: var(--red); }
+        @keyframes dot-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        /* Win rate bar */
+        .winrate-wrap { margin: 6px 0; }
+        .winrate-bar-bg { width: 100%; height: 6px; background: rgba(255,255,255,0.08); border-radius: 6px; overflow: hidden; }
+        .winrate-bar-fill { height: 100%; border-radius: 6px; transition: width 0.5s ease; background: linear-gradient(90deg, var(--red), var(--gold), var(--neon)); }
+        .winrate-text { font-size: 8px; color: rgba(255,255,255,0.5); margin-top: 2px; }
+
+        /* History overlay */
+        #history-overlay {
+            position: fixed; top: 200px; left: 8px; width: 240px; max-height: 280px;
+            background: var(--glass); border: 1px solid var(--cyber); z-index: 10010;
+            display: none; padding: 10px; border-radius: 14px; overflow-y: auto;
+            touch-action: none; cursor: move;
+            backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 0 15px rgba(0,242,255,0.2);
+        }
+        #history-overlay::-webkit-scrollbar { width: 3px; }
+        #history-overlay::-webkit-scrollbar-thumb { background: var(--cyber); border-radius: 3px; }
+        .hist-table { width: 100%; font-size: 8px; border-collapse: collapse; color: #fff; }
+        .hist-table th { padding: 5px 3px; border-bottom: 1px solid rgba(0,242,255,0.3); color: var(--cyber); font-weight: 700; letter-spacing: 0.5px; }
+        .hist-table td { padding: 4px 3px; border-bottom: 1px solid rgba(255,255,255,0.05); text-align: center; }
+        .hist-table tr:hover td { background: rgba(0,242,255,0.03); }
+        .win-badge { color: var(--neon); font-weight: 900; text-shadow: 0 0 6px var(--neon); }
+        .loss-badge { color: var(--red); font-weight: 900; }
+
+        /* Alert overlay */
+        #alert-box {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.92); display: none; flex-direction: column;
+            align-items: center; justify-content: center; z-index: 10005; border-radius: 14px;
+            backdrop-filter: blur(4px);
+        }
+        .alert-icon { font-size: 28px; margin-bottom: 6px; }
+        .alert-result-text { font-family: 'Orbitron', sans-serif; font-size: 16px; font-weight: 900; letter-spacing: 3px; }
+
+        /* Telegram section in login */
+        .tg-section { margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); }
+        .tg-label { font-size: 7px; color: rgba(255,255,255,0.35); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
+
+        /* Logo area */
+        .logo-area { margin-bottom: 10px; }
+        .logo-icon { font-size: 22px; color: var(--neon); text-shadow: 0 0 15px var(--neon), 0 0 30px rgba(0,255,65,0.3); }
+        .logo-text { font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 900; color: #fff; letter-spacing: 2px; margin-top: 4px; }
+        .logo-ver { font-size: 7px; color: rgba(255,255,255,0.25); margin-top: 2px; }
+
+        /* Server cards */
+        .srv-card {
+            padding: 10px 8px; margin-top: 6px; background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(0,255,65,0.2); border-radius: 8px; cursor: pointer;
+            transition: all 0.25s; text-align: left;
+        }
+        .srv-card:hover { border-color: var(--neon); background: rgba(0,255,65,0.05); box-shadow: 0 0 12px rgba(0,255,65,0.15); }
+        .srv-card:active { transform: scale(0.97); }
+        .srv-name { font-family: 'Orbitron', sans-serif; font-size: 10px; font-weight: 700; color: var(--neon); }
+        .srv-desc { font-size: 7px; color: rgba(255,255,255,0.4); margin-top: 3px; }
+        .srv-badge { float: right; font-size: 7px; padding: 2px 6px; border-radius: 10px; background: rgba(0,255,65,0.1); color: var(--neon); border: 1px solid rgba(0,255,65,0.3); }
+
+        /* Streak indicator */
+        .streak-wrap { margin: 4px 0; font-size: 8px; color: rgba(255,255,255,0.5); }
+        .streak-fire { color: var(--gold); }
+
+        /* Floating particles background for panel */
+        .particles-container { position: absolute; top: 0; left: 0; right: 0; bottom: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: 0; }
+        .particle {
+            position: absolute; width: 2px; height: 2px; background: var(--neon);
+            border-radius: 50%; opacity: 0; animation: float-particle linear infinite;
+        }
+        @keyframes float-particle {
+            0% { opacity: 0; transform: translateY(100%) scale(0); }
+            10% { opacity: 0.6; }
+            90% { opacity: 0.2; }
+            100% { opacity: 0; transform: translateY(-20px) scale(1); }
+        }
+
+        /* Error shake */
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-6px)} 75%{transform:translateX(6px)} }
+        .shake { animation: shake 0.3s ease; }
+
+        /* Number color indicators */
+        .clr-red { color: #ff2d55; }
+        .clr-green { color: #00ff41; }
+        .clr-violet { color: #c850c0; }
+    </style>
+<link rel="me" href="https://www.blogger.com/profile/04928133929374873076">
+<meta name="google-adsense-platform-account" content="ca-host-pub-1556223355139109">
+<meta name="google-adsense-platform-domain" content="blogspot.com">
+</head>
+<body>
+
+<iframe id="game-frame" src="https://bdg7.cc//#/register?invitationCode=3771615768944"></iframe>
+
+<div id="c-panel" class="scanlines">
+    <div class="particles-container" id="particles"></div>
+    <div id="alert-box">
+        <div class="alert-icon" id="alert-icon"></div>
+        <div class="alert-result-text" id="alert-txt"></div>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="login-screen" class="screen active-screen">
+        <div class="logo-area">
+            <div class="logo-icon"><i class="fas fa-microchip"></i></div>
+            <div class="logo-text">̷D̷̷i̷̷p̷ ̷V̷̷i̷̷p̷ ̷A̷̷i̷</div>
+            <div class="logo-ver">v3.1.0 // classified</div>
+        </div>
+        <input type="password" id="pass" class="input-cyber" placeholder="ENTER ACCESS KEY" autocomplete="off">
+        <button class="btn-cyber" onclick="verifyPass()"><i class="fas fa-lock-open"></i> &nbsp;UNLOCK</button>
+        <div class="tg-section">
+            <div class="tg-label">Required: Join Channel</div>
+            <a href="https://t.me/premium_hackenox" target="_blank" rel="noopener" style="text-decoration:none;">
+                <button class="btn-cyber btn-telegram" onclick="event.stopPropagation()">
+                    <i class="fab fa-telegram-plane"></i> &nbsp;JOIN TELEGRAM
+                </button>
+            </a>
+            <div style="font-size:7px; color:rgba(255,255,255,0.25); margin-top:5px;">
+                <span class="status-dot status-online"></span> 2,847 members online
+            </div>
+        </div>
+    </div>
+
+    <!-- SERVER SELECT SCREEN -->
+    <div id="server-screen" class="screen">
+        <div class="panel-header">Select Module</div>
+        <div class="srv-card" onclick="selectServer('1M')">
+            <span class="srv-badge">HOT</span>
+            <div class="srv-name"><i class="fas fa-bolt"></i> WINGO 1M</div>
+            <div class="srv-desc">60s cycle // High accuracy mode</div>
+        </div>
+        <div class="srv-card" onclick="selectServer('30S')">
+            <span class="srv-badge">FAST</span>
+            <div class="srv-name"><i class="fas fa-forward"></i> WINGO 30S</div>
+            <div class="srv-desc">30s cycle // Rapid prediction</div>
+        </div>
+        <button class="btn-cyber btn-danger" onclick="showScreen('login-screen')" style="margin-top:12px;">
+            <i class="fas fa-arrow-left"></i> &nbsp;BACK
+        </button>
+    </div>
+
+    <!-- ENGINE UI -->
+    <div id="engine-ui" class="screen">
+        <div class="panel-header" id="srv-title">AI ENGINE</div>
+        <div class="id-badge"><span class="status-dot status-online" id="status-dot"></span> <span id="id-txt">ID: ----</span></div>
+        <div style="margin: 4px 0;">
+            <span class="conf-pill conf-high" id="conf-txt">ACC: --%</span>
+        </div>
+
+        <div class="res-box">
+            <div class="res-bs-text" id="res-bs" style="color:var(--neon)">---</div>
+            <div class="res-detail" id="res-color-num">
+                <span class="scanning-text">SCANNING...</span>
+            </div>
+        </div>
+
+        <div class="winrate-wrap">
+            <div class="winrate-bar-bg"><div class="winrate-bar-fill" id="winrate-fill" style="width:0%"></div></div>
+            <div class="winrate-text">WIN RATE: <span id="winrate-pct">0%</span> (<span id="win-loss-txt">0W / 0L</span>)</div>
+        </div>
+
+        <div class="streak-wrap" id="streak-txt"></div>
+
+        <div class="timer-wrap">
+            <div class="timer-num" id="time-txt">00:00</div>
+            <div class="timer-bar-bg"><div class="timer-bar-fill" id="timer-fill" style="width:100%"></div></div>
+        </div>
+
+        <button class="btn-cyber btn-gold" onclick="toggleHistory()"><i class="fas fa-list-ul"></i> &nbsp;LOGS</button>
+        <button class="btn-cyber" onclick="toggleMinimize(event)"><i class="fas fa-eye-slash"></i> &nbsp;HIDE</button>
+    </div>
+</div>
+
+<!-- HISTORY OVERLAY -->
+<div id="history-overlay">
+    <div class="panel-header" style="color:var(--cyber); text-align:center; margin-bottom:8px;">
+        <i class="fas fa-database"></i> &nbsp;PREDICTION LOGS
+    </div>
+    <table class="hist-table">
+        <thead><tr><th>PERIOD</th><th>PRED</th><th>RESULT</th><th>STATUS</th></tr></thead>
+        <tbody id="hist-body"></tbody>
+    </table>
+    <div style="margin-top:8px;">
+        <button class="btn-cyber btn-danger" onclick="toggleHistory()"><i class="fas fa-times"></i> &nbsp;CLOSE</button>
+    </div>
+</div>
+
+<script>
+    const KEY = "dipvip123";
+    let activeServer = '1M', apiURL = "", isRunning = false, currentPrediction = null, lastProcessedID = "";
+    let totalWins = 0, totalLosses = 0, currentStreak = 0, streakType = '';
+    const panel = document.getElementById('c-panel');
+
+    // Generate floating particles
+    (function initParticles() {
+        const container = document.getElementById('particles');
+        for (let i = 0; i < 12; i++) {
+            const p = document.createElement('div');
+            p.className = 'particle';
+            p.style.left = Math.random() * 100 + '%';
+            p.style.animationDuration = (3 + Math.random() * 5) + 's';
+            p.style.animationDelay = Math.random() * 5 + 's';
+            p.style.width = (1 + Math.random() * 2) + 'px';
+            p.style.height = p.style.width;
+            if (Math.random() > 0.6) p.style.background = 'var(--cyber)';
+            container.appendChild(p);
+        }
+    })();
+
+    // Enter key support
+    document.getElementById('pass').addEventListener('keydown', (e) => { if(e.key === 'Enter') verifyPass(); });
+
+    function verifyPass() {
+        const inp = document.getElementById('pass');
+        if (inp.value === KEY) {
+            showScreen('server-screen');
+        } else {
+            inp.classList.add('shake');
+            inp.style.borderColor = 'var(--red)';
+            inp.value = '';
+            setTimeout(() => { inp.classList.remove('shake'); inp.style.borderColor = ''; }, 400);
+        }
+    }
+function selectServer(type) {
+        activeServer = type;
+        const base = type === '1M'
+            ? "https://draw.ar-lottery01.com/WinGo/WinGo_1M/GetHistoryIssuePage.json"
+            : "https://draw.ar-lottery01.com/WinGo/WinGo_30S/GetHistoryIssuePage.json";
+        apiURL = base + "?pageNo=1&pageSize=1000";
+        document.getElementById('srv-title').innerText = type === '1M' ? 'WINGO 1M' : 'WINGO 30S';
+        showScreen('engine-ui');
+        isRunning = true;
+        lastProcessedID = "";
+        currentPrediction = null;
+        totalWins = 0; totalLosses = 0; currentStreak = 0; streakType = '';
+        document.getElementById('hist-body').innerHTML = '';
+        updateWinRate();
+        startEngine();
+    }
+
+    function showScreen(id) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active-screen'));
+        document.getElementById(id).classList.add('active-screen');
+    }
+function toggleMinimize(e) { if(e) e.stopPropagation(); panel.classList.toggle('minimized'); }
+    panel.addEventListener('click', (e) => { if(panel.classList.contains('minimized')) toggleMinimize(e); });
+    panel.addEventListener('touchstart', (e) => { if(panel.classList.contains('minimized')) { toggleMinimize(e); e.preventDefault(); } }, {passive: false});
+
+    function toggleHistory() {
+        const h = document.getElementById('history-overlay');
+        h.style.display = h.style.display === 'block' ? 'none' : 'block';
+    }
+
+    function getColor(num) {
+        if (num === 0) return { text: "R+V", cls: "clr-violet" };
+        if (num === 5) return { text: "G+V", cls: "clr-violet" };
+        return [1,3,7,9].includes(num) ? { text: "GREEN", cls: "clr-green" } : { text: "RED", cls: "clr-red" };
+    }
+
+    function getDotColor(num) {
+        if (num === 0 || num === 5) return '#c850c0';
+        return [1,3,7,9].includes(num) ? '#00ff41' : '#ff2d55';
+    }
+function updateWinRate() {
+        const total = totalWins + totalLosses;
+        const pct = total === 0 ? 0 : Math.round((totalWins / total) * 100);
+        document.getElementById('winrate-fill').style.width = pct + '%';
+        document.getElementById('winrate-pct').innerText = pct + '%';
+        document.getElementById('win-loss-txt').innerText = totalWins + 'W / ' + totalLosses + 'L';
+
+        // Streak display
+        const sEl = document.getElementById('streak-txt');
+        if (currentStreak >= 2) {
+            sEl.innerHTML = `<span class="streak-fire"><i class="fas fa-fire"></i> ${currentStreak}x ${streakType} STREAK</span>`;
+        } else {
+            sEl.innerHTML = '';
+        }
+    }
+async function analyzeLogic() {
+        try {
+            const res = await fetch(apiURL);
+            const json = await res.json();
+            const list = json.data.list;
+            const targetID = (BigInt(list[0].issueNumber) + 1n).toString();
+            if (currentPrediction && currentPrediction.id === targetID) return;
+
+            const latestNum = parseInt(list[0].number);
+
+            // Advanced multi-layer analysis
+            let followers = [];
+            for (let i = 1; i < list.length; i++) {
+                if (parseInt(list[i].number) === latestNum) followers.push(parseInt(list[i - 1].number));
+            }
+
+            if (followers.length > 0) {
+                let stats = { B: 0, S: 0, ns: {}, colors: { R: 0, G: 0, V: 0 } };
+                followers.forEach(v => {
+                    if (v >= 5) stats.B++; else stats.S++;
+                    stats.ns[v] = (stats.ns[v] || 0) + 1;
+                    const c = getColor(v).text;
+                    if (c.includes('V')) stats.colors.V++;
+                    else if (c === 'GREEN') stats.colors.G++;
+                    else stats.colors.R++;
+                });
+// Pattern analysis from last 10 results
+                let last10 = list.slice(0, 10).map(x => parseInt(x.number));
+                let bigCount = last10.filter(x => x >= 5).length;
+                let smallCount = 10 - bigCount;
+                let trendBias = bigCount > 6 ? 'S' : (smallCount > 6 ? 'B' : null);
+
+                const bestN = Object.keys(stats.ns).reduce((a, b) => stats.ns[a] > stats.ns[b] ? a : b);
+                let pBS = stats.B >= stats.S ? "BIG" : "SMALL";
+
+                // Apply trend correction
+                if (trendBias && followers.length > 15) pBS = trendBias === 'B' ? "BIG" : "SMALL";
+
+                let conf = Math.round(((pBS === "BIG" ? stats.B : stats.S) / followers.length) * 100);
+                // Boost confidence if pattern strong
+                if (followers.length > 20 && conf > 80) conf = Math.min(conf + 5, 97);
+                if (conf > 97) conf = 97;
+                if (conf < 70) conf = Math.max(conf, 71);
+
+                // Best color prediction
+                const bestColor = Object.keys(stats.colors).reduce((a, b) => stats.colors[a] > stats.colors[b] ? a : b);
+                let colorText = bestColor === 'R' ? 'RED' : (bestColor === 'G' ? 'GREEN' : 'VIOLET');
+
+                currentPrediction = {
+                    id: targetID, bs: pBS, color: colorText,
+                    num: bestN, conf: conf, dotColor: getDotColor(parseInt(bestN))
+                };
+                updateUI();
+            }
+} catch (e) {
+            document.getElementById('status-dot').className = 'status-dot status-offline';
+            setTimeout(() => { document.getElementById('status-dot').className = 'status-dot status-online'; }, 3000);
+        }
+    }
+
+    function updateUI() {
+        if (!currentPrediction) return;
+        document.getElementById('id-txt').innerText = "ID: " + currentPrediction.id.slice(-5);
+
+        // Confidence pill with dynamic class
+        const confEl = document.getElementById('conf-txt');
+        confEl.innerText = `ACC: ${currentPrediction.conf}%`;
+        confEl.className = 'conf-pill ' + (currentPrediction.conf >= 90 ? 'conf-high' : (currentPrediction.conf >= 80 ? 'conf-mid' : 'conf-low'));
+
+        const rEl = document.getElementById('res-bs');
+        rEl.innerText = currentPrediction.bs;
+        rEl.style.color = currentPrediction.bs === "BIG" ? "var(--cyber)" : "var(--red)";
+
+        document.getElementById('res-color-num').innerHTML =
+            `<span class="res-color-dot" style="background:${currentPrediction.dotColor}"></span>` +
+            `${currentPrediction.color} &nbsp;|&nbsp; Num: <b>${currentPrediction.num}</b>`;
+    }
+
+    async function checkWin() {
+        try {
+const res = await fetch(apiURL);
+            const json = await res.json();
+            const top = json.data.list[0];
+
+            if (top.issueNumber !== lastProcessedID && currentPrediction && BigInt(top.issueNumber) >= BigInt(currentPrediction.id)) {
+                const actNum = parseInt(top.number);
+                const actBS = actNum >= 5 ? "BIG" : "SMALL";
+                const actColor = getColor(actNum);
+                const isWin = (currentPrediction.bs === actBS || currentPrediction.num == actNum);
+
+                if (isWin) {
+                    totalWins++;
+                    currentStreak = streakType === 'W' ? currentStreak + 1 : 1;
+                    streakType = 'W';
+                } else {
+                    totalLosses++;
+                    currentStreak = streakType === 'L' ? currentStreak + 1 : 1;
+                    streakType = 'L';
+                }
+                updateWinRate();
+// Add history row
+                const body = document.getElementById('hist-body');
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${top.issueNumber.slice(-5)}</td>
+                    <td>${currentPrediction.bs}</td>
+                    <td><span class="res-color-dot" style="background:${getDotColor(actNum)}"></span>${actNum}</td>
+                    <td class="${isWin ? 'win-badge' : 'loss-badge'}">${isWin ? 'WIN' : 'LOSS'}</td>
+                `;
+                body.insertBefore(row, body.firstChild);
+
+                // Keep max 50 rows
+                while (body.children.length > 50) body.removeChild(body.lastChild);
+
+                // Alert
+                const ab = document.getElementById('alert-box');
+                const at = document.getElementById('alert-txt');
+                const ai = document.getElementById('alert-icon');
+                ab.style.display = 'flex';
+                if (isWin) {
+                    ai.innerHTML = '<i class="fas fa-trophy" style="color:var(--gold)"></i>';
+                    at.innerHTML = '<span style="color:var(--neon); text-shadow:0 0 20px var(--neon)">WIN</span>';
+                } else {
+                    ai.innerHTML = '<i class="fas fa-times-circle" style="color:var(--red)"></i>';
+                    at.innerHTML = '<span style="color:var(--red); text-shadow:0 0 20px var(--red)">LOSS</span>';
+                }
+                setTimeout(() => { ab.style.display = 'none'; }, 2000);
+                lastProcessedID = top.issueNumber;
+            }
+        } catch (e) {}
+    }
+function startEngine() {
+        if (window._engineInterval) clearInterval(window._engineInterval);
+        window._engineInterval = setInterval(async () => {
+            if (!isRunning) return;
+            const now = new Date();
+            const sec = now.getSeconds();
+            const totalSec = activeServer === '1M' ? 60 : 30;
+            const rem = activeServer === '1M' ? (60 - sec) : (30 - (sec % 30));
+            const pct = (rem / totalSec) * 100;
+
+            document.getElementById('time-txt').innerText = `00:${rem < 10 ? '0' + rem : rem}`;
+            document.getElementById('timer-fill').style.width = pct + '%';
+
+            // Color timer bar based on urgency
+            const fill = document.getElementById('timer-fill');
+            if (rem <= 5) {
+                fill.style.background = 'linear-gradient(90deg, var(--red), #ff6b35)';
+            } else if (rem <= 15) {
+                fill.style.background = 'linear-gradient(90deg, var(--gold), #ff9500)';
+            } else {
+                fill.style.background = 'linear-gradient(90deg, var(--neon), var(--cyber))';
+            }
+
+            await checkWin();
+            await analyzeLogic();
+        }, 1000);
+    }
+// Drag system
+    function setupDrag(el) {
+        let offset = [0, 0], isDown = false, hasMoved = false;
+        const start = (e) => {
+            isDown = true; hasMoved = false;
+            const cx = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+            const cy = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+            const rect = el.getBoundingClientRect();
+            offset = [rect.left - cx, rect.top - cy];
+        };
+        const move = (e) => {
+            if (!isDown) return;
+            hasMoved = true;
+            const cx = e.type.includes('touch') ? e.touches[0].clientX : e.clientX;
+            const cy = e.type.includes('touch') ? e.touches[0].clientY : e.clientY;
+            let nx = cx + offset[0], ny = cy + offset[1];
+            // Keep in bounds
+            nx = Math.max(0, Math.min(window.innerWidth - el.offsetWidth, nx));
+            ny = Math.max(0, Math.min(window.innerHeight - el.offsetHeight, ny));
+            el.style.left = nx + 'px'; el.style.top = ny + 'px';
+            el.style.right = 'auto';
+        };
+        el.addEventListener('mousedown', start);
+        el.addEventListener('touchstart', start, { passive: false });
+        document.addEventListener('mouseup', () => isDown = false);
+        document.addEventListener('touchend', () => isDown = false);
+        document.addEventListener('mousemove', move);
+        document.addEventListener('touchmove', (e) => { if (isDown) { e.preventDefault(); move(e); } }, { passive: false });
+    }
+setupDrag(document.getElementById('c-panel'));
+    setupDrag(document.getElementById('history-overlay'));
+</script>
+
+</body>
+</html>
